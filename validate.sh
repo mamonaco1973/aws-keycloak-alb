@@ -148,22 +148,36 @@ result $? "logout ends the ALB session" "${code} -> end-session, then / ${code2}
 # ------------------------------------------------------------------------------
 # Summary
 # ------------------------------------------------------------------------------
+# The rule is as wide as the longest line (the admin console URL).
+RPATEL_PW="$(ad_password rpatel)"
+
+DETAILS=(
+  "  Checks passed   : ${PASS}"
+  "  Checks failed   : ${FAIL}"
+  "  Apache          : ${APP_URL}"
+  "  Keycloak        : ${KC_URL}"
+  "  Admin console   : ${ADMIN_CONSOLE}"
+  "  rpatel password : ${RPATEL_PW}"
+)
+NOTES=(
+  "Sign in with an AD username (no domain)."
+  "Allowed: jsmith, edavis    Refused: rpatel, akumar"
+  "Passwords: <user>_ad_credentials and keycloak_admin_credentials in Secrets Manager."
+)
+
+width=40
+for line in "${DETAILS[@]}" "${NOTES[@]}"; do
+  (( ${#line} > width )) && width=${#line}
+done
+RULE="$(printf '%*s' "${width}" '' | tr ' ' '=')"
+
 echo ""
-echo "========================================"
+echo "${RULE}"
 echo "BUILD VALIDATION RESULTS"
-echo "========================================"
-echo "  Checks passed : ${PASS}"
-echo "  Checks failed : ${FAIL}"
-echo "  Apache        : ${APP_URL}"
-echo "  Keycloak      : ${KC_URL}"
-echo "  Admin console : ${ADMIN_CONSOLE}"
-echo "========================================"
-echo "Sign in with an AD username (no domain)."
-echo "Allowed: jsmith, edavis"
-echo "Refused: rpatel, akumar"
-echo "Passwords: <user>_ad_credentials and"
-echo "keycloak_admin_credentials in Secrets"
-echo "Manager."
-echo "========================================"
+echo "${RULE}"
+printf '%s\n' "${DETAILS[@]}"
+echo "${RULE}"
+printf '%s\n' "${NOTES[@]}"
+echo "${RULE}"
 
 [[ "${FAIL}" -eq 0 ]]
