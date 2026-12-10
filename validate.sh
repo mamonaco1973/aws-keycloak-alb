@@ -8,7 +8,7 @@
 #     1. http:// redirects to https://
 #     2. GET / on Apache redirects to Keycloak's login (no session)
 #     3. Keycloak's OIDC discovery document names the expected issuer
-#     4. The admin console answers from ADMIN_CIDR (this machine)
+#     4. The admin console answers
 #     5. jsmith (in apache-users) signs in with his AD password and reaches
 #        Apache, which verified the ALB's signature
 #     6. jsmith's AD groups reached Apache in the token claims
@@ -124,10 +124,10 @@ disc_iss=$(curl -s --max-time 10 "${ISSUER}/.well-known/openid-configuration" | 
 [[ "${disc_iss}" == "${ISSUER}" ]]
 result $? "OIDC discovery issuer" "${disc_iss}"
 
-# 4. Admin console from ADMIN_CIDR
+# 4. Admin console
 read -r code loc <<< "$(probe "${ADMIN_CONSOLE}")"
 [[ "${code}" == "200" ]]
-result $? "admin console from ${ADMIN_CIDR}" "${code}"
+result $? "admin console reachable" "${code}"
 
 # 5-6. Allowed user
 JS_JAR="${WORK}/jsmith.jar"

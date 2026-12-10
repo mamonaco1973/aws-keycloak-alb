@@ -55,11 +55,6 @@ variable "app_host" {
   default     = "apache-alb"
 }
 
-variable "admin_cidr" {
-  description = "CIDR allowed to reach the Keycloak admin console. Set in lab.env."
-  type        = string
-}
-
 variable "name" {
   description = "Prefix for resource names."
   type        = string

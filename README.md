@@ -26,9 +26,7 @@ sees a request from someone who hasn't signed in. Not for production.
 
 Regenerate with `python3 make_diagram.py`.
 
-- **`lab.env`**: your Route 53 zone, the two host names, and `ADMIN_CIDR`
-  (who may open the Keycloak admin console; empty means this machine's
-  public IP).
+- **`lab.env`**: your Route 53 zone and the two host names.
 - **`01-directory/`**: the VPC (`keycloak-vpc`, 10.0.0.0/24), the NAT
   gateway, the AD passwords in Secrets Manager, and the DC with the users
   and groups in `scripts/users.json.template`, including the `apache-users`
@@ -73,17 +71,15 @@ Regenerate with `python3 make_diagram.py`.
 
 | Priority | Host | Path | Action |
 |---|---|---|---|
-| 10 | keycloak-alb | `/admin*`, `/realms/master/*` | forward to Keycloak, only from `ADMIN_CIDR` |
-| 11 | keycloak-alb | `/admin*`, `/realms/master/*` | fixed 403 |
-| 20 | keycloak-alb | anything else | forward to Keycloak |
+| 20 | keycloak-alb | anything, including the admin console | forward to Keycloak |
 | 30 | apache-alb | `/signed-out`, `/logout`, `/favicon.ico` | forward to Apache, no sign-in |
 | 40 | apache-alb | anything else | `authenticate-oidc` (Keycloak), then forward to Apache |
 | default | | | fixed 404 |
 
 Keycloak itself has to be public: the browser is sent to its login page, and
-the ALB calls its token and userinfo endpoints over the internet. Only the
-admin console and the `master` realm, where the admin signs in, are
-limited to `ADMIN_CIDR`.
+the ALB calls its token and userinfo endpoints over the internet. The admin
+console is public too, protected only by the `admin` password in Secrets
+Manager.
 
 ## What Keycloak is configured with
 
@@ -144,7 +140,7 @@ this video: [AWS + Terraform: Easy Setup](https://youtu.be/BCMQo0CB9wk).
 ```bash
 git clone https://github.com/mamonaco1973/aws-keycloak-alb.git
 cd aws-keycloak-alb
-vi lab.env       # your zone; host names and ADMIN_CIDR are optional
+vi lab.env       # your zone; the host names are optional
 ./apply.sh       # 1: VPC + mini-AD + secrets  2: Keycloak, Apache, ALB, certificate
 ```
 
@@ -158,7 +154,7 @@ straight away:
   PASS  http -> https                  301 https://apache-alb.example.com:443/
   PASS  GET / -> Keycloak login        302 https://keycloak-alb.example.com/realms/mcloud/protocol/openid-connect/auth
   PASS  OIDC discovery issuer          https://keycloak-alb.example.com/realms/mcloud
-  PASS  admin console from 203.0.113.10/32 200
+  PASS  admin console reachable        200
   PASS  jsmith reaches Apache          200 https://apache-alb.example.com/
   PASS  jsmith AD groups in claims     apache-users Domain Admins linux-admins mcloud-users us
   PASS  rpatel refused by Keycloak     401 https://keycloak-alb.example.com/realms/mcloud/login-actions/authenticate
@@ -198,8 +194,8 @@ Passwords: <user>_ad_credentials and keycloak_admin_credentials in Secrets Manag
 4. Open the admin console at `https://keycloak-alb.<zone>/admin/` as `admin`
    (password in `keycloak_admin_credentials`). **User federation → mini-AD**
    shows the LDAP settings, **Users** lists the AD users who have signed in,
-   and **Authentication** shows the `ad-gated-browser` flow. From any other
-   address the console answers 403.
+   and **Authentication** shows the `ad-gated-browser` flow. AD users can't
+   sign in here: the console uses the `master` realm, which isn't federated.
 
 ## Troubleshooting
 
@@ -208,7 +204,6 @@ Passwords: <user>_ad_credentials and keycloak_admin_credentials in Secrets Manag
 | `https://keycloak-alb.<zone>` answers 502/503 | Keycloak is still starting. `aws ssm start-session --target <keycloak instance id>`, then `sudo tail -f /root/userdata.log` and `sudo docker logs keycloak`. |
 | Correct AD password rejected (**Invalid username or password**) | LDAPS from Keycloak to the DC is failing. In the admin console, **User federation → mini-AD → Test connection / Test authentication**. The certificate Keycloak trusts is `/opt/keycloak/truststore/ad.pem` on the Keycloak host. |
 | ALB answers **561 Unauthorized** after the login page | The ALB couldn't redeem the code: client secret mismatch or Keycloak unreachable from the ALB. Check the `apache-alb` client's secret against `keycloak_client_secret`. |
-| Admin console answers 403 | Your public IP isn't `ADMIN_CIDR`. Set `ADMIN_CIDR` in `lab.env` and run `./apply.sh` again. |
 | Signed out but signed straight back in | Use `/logout`, not just clearing cookies; it ends the Keycloak session too. |
 
 ## Teardown
@@ -221,7 +216,8 @@ The Route 53 hosted zone is left alone; only the lab's records are removed.
 
 ## Notes
 
-- **Lab only.** Keycloak stores its data in a file inside the container
+- **Lab only.** The Keycloak admin console is open to the internet behind
+  one password. Keycloak stores its data in a file inside the container
   (`--db=dev-file`), so a rebuilt instance starts from scratch; use a real
   database for anything more. jsmith and rpatel are Domain Admins.
 - **The ALB authenticates, it doesn't authorize.** Restricting Apache to one

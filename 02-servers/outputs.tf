@@ -18,10 +18,6 @@ output "admin_console" {
   value = "${local.keycloak_url}/admin/master/console/"
 }
 
-output "admin_cidr" {
-  value = var.admin_cidr
-}
-
 output "alb_arn" {
   value = aws_lb.this.arn
 }

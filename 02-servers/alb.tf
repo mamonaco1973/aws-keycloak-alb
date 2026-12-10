@@ -7,10 +7,7 @@
 #
 #     prio  host            path                         action
 #     ----  --------------  ---------------------------  ------------------------
-#     10    keycloak-alb    /admin*, /realms/master/*     forward to Keycloak, only
-#                                                         from admin_cidr
-#     11    keycloak-alb    /admin*, /realms/master/*     fixed 403 (everyone else)
-#     20    keycloak-alb    anything else                 forward to Keycloak
+#     20    keycloak-alb    anything (incl. /admin)       forward to Keycloak
 #     30    apache-alb      /signed-out, /logout,         forward to Apache, no
 #                           /favicon.ico                  sign-in
 #     40    apache-alb      anything else                 authenticate-oidc with
@@ -19,8 +16,8 @@
 #
 #   Keycloak itself has to be public: the browser is redirected to its login
 #   page, and the ALB calls its token and userinfo endpoints over the
-#   internet. Only the admin console and the master realm (where the admin
-#   signs in) are limited to admin_cidr.
+#   internet. The admin console is open too; it is protected only by the
+#   admin password in Secrets Manager.
 #
 #   On a signed-in request the ALB adds x-amzn-oidc-identity,
 #   x-amzn-oidc-accesstoken and x-amzn-oidc-data (the userinfo claims in a
@@ -161,65 +158,6 @@ resource "aws_lb_listener" "https" {
 # ------------------------------------------------------------------------------
 # Keycloak host
 # ------------------------------------------------------------------------------
-locals {
-  admin_paths = ["/admin", "/admin/*", "/realms/master/*"]
-}
-
-resource "aws_lb_listener_rule" "keycloak_admin_allow" {
-  listener_arn = aws_lb_listener.https.arn
-  priority     = 10
-
-  condition {
-    host_header {
-      values = [local.keycloak_fqdn]
-    }
-  }
-
-  condition {
-    path_pattern {
-      values = local.admin_paths
-    }
-  }
-
-  condition {
-    source_ip {
-      values = [var.admin_cidr]
-    }
-  }
-
-  action {
-    type             = "forward"
-    target_group_arn = aws_lb_target_group.keycloak.arn
-  }
-}
-
-resource "aws_lb_listener_rule" "keycloak_admin_deny" {
-  listener_arn = aws_lb_listener.https.arn
-  priority     = 11
-
-  condition {
-    host_header {
-      values = [local.keycloak_fqdn]
-    }
-  }
-
-  condition {
-    path_pattern {
-      values = local.admin_paths
-    }
-  }
-
-  action {
-    type = "fixed-response"
-
-    fixed_response {
-      content_type = "text/plain"
-      message_body = "The Keycloak admin console is only open to the lab's admin_cidr."
-      status_code  = "403"
-    }
-  }
-}
-
 resource "aws_lb_listener_rule" "keycloak" {
   listener_arn = aws_lb_listener.https.arn
   priority     = 20

@@ -4,7 +4,7 @@ ALB `authenticate-oidc` with Keycloak 26 as the IdP; Keycloak federates the mini
 
 ## Layout
 
-- `lab.env`: ZONE_NAME (existing public Route 53 zone), KEYCLOAK_HOST, APP_HOST, ADMIN_CIDR (empty = this machine's public IP /32). Exported as TF_VAR_*.
+- `lab.env`: ZONE_NAME (existing public Route 53 zone), KEYCLOAK_HOST, APP_HOST. Exported as TF_VAR_*.
 - `01-directory/`: VPC `keycloak-vpc`, NAT, mini-AD module, AD secrets. `users.json.template` adds group `apache-users` (jsmith, edavis) and bind user `svc-keycloak` (CN=Keycloak Service,CN=Users,...).
 - `02-servers/`: ALB + rules (`alb.tf`), ACM/Route 53 (`cert.tf`), Keycloak (`keycloak.tf`, `scripts/keycloak.sh`, `scripts/realm.json.tpl`), Apache (`apache.tf`, `scripts/apache.sh`, `whoami.py`, `logout.py`, `signed-out.html`), secrets, IAM role.
 - `validate.sh`: 8 checks; drives the Keycloak login form with curl (jsmith allowed, rpatel refused) and tests logout.
@@ -17,5 +17,5 @@ ALB `authenticate-oidc` with Keycloak 26 as the IdP; Keycloak federates the mini
 - Realm import needs explicit LDAP mappers (import does not create the default ones).
 - `role-ldap-mapper` maps all groups in CN=Users to realm roles; the client's `groups` mapper (realm roles → userinfo) puts them in `x-amzn-oidc-data`. whoami.py filters out `default-roles-*`, `offline_access`, `uma_authorization`.
 - Logout must also hit Keycloak's end-session endpoint (no id_token_hint available from the ALB, so Keycloak shows a confirm page).
-- Admin console limited by ALB rules (prio 10/11) on `/admin*` and `/realms/master/*`; verified 403 from the NAT IP via SSM.
+- Admin console is deliberately NOT IP-restricted (user's choice 2026-12-10); only the admin password protects it.
 - Do not put `<...>` in make_diagram.py node text (unescaped in SVG).

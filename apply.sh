@@ -46,7 +46,6 @@ cd ..
 # bootstrap a few minutes after Terraform returns; validate.sh waits for it.
 # ------------------------------------------------------------------------------
 echo "NOTE: Deploying Keycloak, Apache and the load balancer..."
-echo "NOTE: Keycloak admin console limited to ${ADMIN_CIDR}"
 
 cd 02-servers
 terraform init
