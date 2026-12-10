@@ -26,10 +26,14 @@ export AWS_DEFAULT_REGION="us-east-1"
 cd "$(dirname "$0")"
 source ./lab.env
 
-APP_URL=$(terraform -chdir=02-servers output -raw app_url 2>/dev/null)
-KC_URL=$(terraform -chdir=02-servers output -raw keycloak_url 2>/dev/null)
-ISSUER=$(terraform -chdir=02-servers output -raw issuer 2>/dev/null)
-ADMIN_CONSOLE=$(terraform -chdir=02-servers output -raw admin_console 2>/dev/null)
+# One "terraform output" call: each one costs a few seconds.
+OUTPUTS=$(terraform -chdir=02-servers output -json 2>/dev/null || echo '{}')
+tf_out() { jq -r --arg k "$1" '.[$k].value // empty' <<< "${OUTPUTS}"; }
+
+APP_URL=$(tf_out app_url)
+KC_URL=$(tf_out keycloak_url)
+ISSUER=$(tf_out issuer)
+ADMIN_CONSOLE=$(tf_out admin_console)
 
 if [[ -z "${APP_URL}" || -z "${ISSUER}" ]]; then
   echo "ERROR: Could not read Terraform outputs from 02-servers. Run ./apply.sh first."
@@ -69,14 +73,19 @@ ad_password() {
 # and for the ALB to report the Apache target.
 # ------------------------------------------------------------------------------
 echo "NOTE: Waiting for Keycloak and Apache to answer through the ALB..."
+waited=false
 for i in $(seq 1 90); do
   kc=$(curl -s -o /dev/null --max-time 5 -w '%{http_code}' "${ISSUER}/.well-known/openid-configuration" || true)
   ap=$(curl -s -o /dev/null --max-time 5 -w '%{http_code}' "${APP_URL}/signed-out" || true)
   [[ "${kc}" == "200" && "${ap}" == "200" ]] && break
+  waited=true
   sleep 10
 done
-# Keycloak reports ready before the gate flow is added; give kcadm a moment.
-sleep 20
+# Keycloak reports ready a few seconds before keycloak.sh adds the gate
+# flow. Only a fresh build can be in that window; a rerun skips the pause.
+if [[ "${waited}" == true ]]; then
+  sleep 20
+fi
 
 # ------------------------------------------------------------------------------
 # sign_in <user> <password> <jar> <body file> -> prints "<code> <final url>"
@@ -122,7 +131,8 @@ result $? "admin console from ${ADMIN_CIDR}" "${code}"
 
 # 5-6. Allowed user
 JS_JAR="${WORK}/jsmith.jar"
-read -r code url <<< "$(sign_in jsmith "$(ad_password jsmith)" "${JS_JAR}" "${WORK}/jsmith.html")"
+JSMITH_PW="$(ad_password jsmith)"
+read -r code url <<< "$(sign_in jsmith "${JSMITH_PW}" "${JS_JAR}" "${WORK}/jsmith.html")"
 [[ "${code}" == "200" && "${url}" == "${APP_URL}/" ]] \
   && grep -q "ALB signature on x-amzn-oidc-data verified" "${WORK}/jsmith.html" \
   && grep -q "<td>jsmith</td>" "${WORK}/jsmith.html"
@@ -149,7 +159,6 @@ result $? "logout ends the ALB session" "${code} -> end-session, then / ${code2}
 # Summary
 # ------------------------------------------------------------------------------
 # The rule is as wide as the longest line (the admin console URL).
-RPATEL_PW="$(ad_password rpatel)"
 
 DETAILS=(
   "  Checks passed   : ${PASS}"
@@ -157,7 +166,7 @@ DETAILS=(
   "  Apache          : ${APP_URL}"
   "  Keycloak        : ${KC_URL}"
   "  Admin console   : ${ADMIN_CONSOLE}"
-  "  rpatel password : ${RPATEL_PW}"
+  "  jsmith password : ${JSMITH_PW}"
 )
 NOTES=(
   "Sign in with an AD username (no domain)."

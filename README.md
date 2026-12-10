@@ -151,8 +151,8 @@ vi lab.env       # your zone; host names and ADMIN_CIDR are optional
 Everything deploys to `us-east-1`. Keycloak finishes its own set-up a few
 minutes after Terraform returns; `apply.sh` ends by running `validate.sh`,
 which waits for it and then signs in as jsmith (allowed) and rpatel
-(refused) with curl. The summary prints rpatel's password, so you can see
-the refusal for yourself:
+(refused) with curl. The summary prints jsmith's password, so you can sign in
+straight away:
 
 ```
   PASS  http -> https                  301 https://apache-alb.example.com:443/
@@ -172,7 +172,7 @@ BUILD VALIDATION RESULTS
   Apache          : https://apache-alb.example.com
   Keycloak        : https://keycloak-alb.example.com
   Admin console   : https://keycloak-alb.example.com/admin/master/console/
-  rpatel password : Xq4!rT9@kLm2#vB7$wN5%pZ8
+  jsmith password : Xq4!rT9@kLm2#vB7$wN5%pZ8
 ====================================================================================
 Sign in with an AD username (no domain).
 Allowed: jsmith, edavis    Refused: rpatel, akumar
