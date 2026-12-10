@@ -1,93 +1,55 @@
 #!/bin/bash
 # ==============================================================================
-# destroy.sh - Mini-AD Infrastructure Teardown
+# destroy.sh - Keycloak + ALB lab teardown
 # ------------------------------------------------------------------------------
 # Purpose:
-#   - Destroys the mini-AD environment in a controlled, two-phase order:
-#       1. Application / server EC2 instances.
-#       2. Active Directory resources and supporting secrets.
-#
-# Scope:
-#   - Runs Terraform destroy for dependent servers first.
-#   - Force-deletes Secrets Manager entries created for AD users.
-#   - Tears down the AD Terraform stack last.
-#
-# Fast-Fail Behavior:
-#   - Script exits immediately on command failure, unset variables,
-#     or failed pipelines.
+#   - Destroys the lab in reverse order:
+#       1. 02-servers: ALB, Keycloak, Apache, certificate, DNS records and
+#          the Keycloak secrets (created with no recovery window).
+#       2. The AD user secrets, force-deleted so the fixed names are free.
+#       3. 01-directory: domain controller, NAT and VPC.
+#   - The Route 53 hosted zone itself is never touched.
 #
 # WARNING:
 #   - Secrets are deleted with NO recovery window.
-#   - This action is destructive and irreversible.
-#
-# Requirements:
-#   - AWS CLI installed and authenticated with delete permissions.
-#   - Terraform installed and available in PATH.
 # ==============================================================================
 
 set -euo pipefail
 
-# ------------------------------------------------------------------------------
-# Configuration
-# ------------------------------------------------------------------------------
 export AWS_DEFAULT_REGION="us-east-1"
 
-# ------------------------------------------------------------------------------
-# Phase 1: Destroy Server EC2 Instances
-# ------------------------------------------------------------------------------
-echo "NOTE: Destroying EC2 server instances..."
+cd "$(dirname "$0")"
+source ./lab.env
 
-cd 02-servers || {
-  echo "ERROR: Directory 02-servers not found"
-  exit 1
-}
+# ------------------------------------------------------------------------------
+# Phase 1: Keycloak, Apache and the ALB
+# ------------------------------------------------------------------------------
+echo "NOTE: Destroying Keycloak, Apache and the load balancer..."
 
+cd 02-servers
 terraform init
 terraform destroy -auto-approve
-
 cd ..
 
 # ------------------------------------------------------------------------------
-# Phase 2: Destroy AD Secrets and Directory Resources
+# Phase 2: AD Secrets
 # ------------------------------------------------------------------------------
 echo "NOTE: Deleting Active Directory Secrets Manager entries..."
 
-aws secretsmanager delete-secret \
-  --secret-id "akumar_ad_credentials" \
-  --force-delete-without-recovery
-
-aws secretsmanager delete-secret \
-  --secret-id "jsmith_ad_credentials" \
-  --force-delete-without-recovery
-
-aws secretsmanager delete-secret \
-  --secret-id "edavis_ad_credentials" \
-  --force-delete-without-recovery
-
-aws secretsmanager delete-secret \
-  --secret-id "rpatel_ad_credentials" \
-  --force-delete-without-recovery
-
-aws secretsmanager delete-secret \
-  --secret-id "admin_ad_credentials" \
-  --force-delete-without-recovery
+for secret in akumar jsmith edavis rpatel admin svc_keycloak; do
+  aws secretsmanager delete-secret \
+    --secret-id "${secret}_ad_credentials" \
+    --force-delete-without-recovery > /dev/null || true
+done
 
 # ------------------------------------------------------------------------------
-# Phase 3: Destroy Active Directory Infrastructure
+# Phase 3: Active Directory Infrastructure
 # ------------------------------------------------------------------------------
 echo "NOTE: Destroying Active Directory resources..."
 
-cd 01-directory || {
-  echo "ERROR: Directory 01-directory not found"
-  exit 1
-}
-
+cd 01-directory
 terraform init
 terraform destroy -auto-approve
-
 cd ..
 
-# ------------------------------------------------------------------------------
-# Completion
-# ------------------------------------------------------------------------------
 echo "NOTE: Infrastructure destruction complete."

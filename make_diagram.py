@@ -6,8 +6,9 @@ from inline SVG, so a `prefers-color-scheme` media query inside the document is
 silently dropped. The README pairs them with <picture>, which GitHub honours.
 
 A README diagram is studied, not narrated, so it is COMPLETE rather than
-minimal: the domain controller and its NAT gateway, the secret store, both
-domain members and how each joins, and both ways in are all on it.
+minimal: the ALB and both host names behind it, Keycloak with the AD it
+federates and the secrets it boots from, Apache's signature check against the
+ALB public-key endpoint, and the NAT gateway are all on it.
 Run:  python3 make_diagram.py
 """
 
@@ -74,6 +75,11 @@ ICONS = {
               '<circle cx="9" cy="7" r="4"/>',
               '<path d="M22 21v-2a4 4 0 0 0-3-3.87"/>',
               '<path d="M16 3.13a4 4 0 0 1 0 7.75"/>'],
+    "shield": ['<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 '
+               '4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 '
+               '1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>'],
+    "lock": ['<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/>',
+             '<path d="M7 11V7a5 5 0 0 1 10 0v4"/>'],
     "file": ['<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/>',
              '<path d="M14 2v4a2 2 0 0 0 2 2h4"/>', '<path d="M10 9H8"/>',
              '<path d="M16 13H8"/>', '<path d="M16 17H8"/>'],
@@ -101,54 +107,68 @@ def gutter_y(r):
 # ------------------------------------------------------------------------------
 # Layout
 # ------------------------------------------------------------------------------
-# The domain controller is the subject (amber) and anchors the middle column,
-# with its NAT gateway below it. The two domain members sit either side, both
-# reaching the secret store between them for the join password, and the
-# client comes in from above to each.
+# The ALB is the gate and sits under the browser in the middle column, with
+# its two host names fanning out: Keycloak (the subject, amber) to the left
+# and Apache to the right. Keycloak's own dependencies hang below it (the AD
+# it checks passwords against) and beside it (the secrets it reads at boot);
+# Apache's signature check reaches down to the ALB public-key endpoint. The
+# NAT gateway carries all outbound traffic from the private subnet.
 #
 # id: (x, y, colour key, icon, title, subtitle[, "dashed"])
 NODES.update({
-    "client":   (COL[1], ROW[0], "navy", "globe", "SSH / RDP client",
-                 "from the internet, AD credentials"),
-    "linux":    (COL[0], ROW[1], "blue", "terminal", "linux-ad-instance",
-                 "Ubuntu 24.04, t2.micro, vm-subnet-1"),
-    "secrets":  (COL[1], ROW[1], "store", "key", "Secrets Manager",
-                 "admin + user passwords"),
-    "windows":  (COL[2], ROW[1], "blue", "monitor", "windows-ad-instance",
-                 "Server 2022, t2.medium, RSAT"),
-    "dc":       (COL[1], ROW[2], "amber", "users", "mini-AD (Samba DC)",
-                 "ad-subnet (private), DNS, Kerberos"),
+    "browser":  (COL[1], ROW[0], "navy", "globe", "Browser",
+                 "AD username + password"),
+    "alb":      (COL[1], ROW[1], "blue", "layers", "ALB keycloak-alb",
+                 ":443, ACM cert for both names"),
+    "keycloak": (COL[0], ROW[2], "amber", "shield", "Keycloak 26",
+                 "realm mcloud, apache-users gate"),
+    "secrets":  (COL[1], ROW[2], "store", "lock", "Secrets Manager",
+                 "admin, client secret, bind pw"),
+    "apache":   (COL[2], ROW[2], "blue", "file", "Apache",
+                 "whoami.py checks ALB signature"),
+    "dc":       (COL[0], ROW[3], "purple", "users", "mini-AD (Samba DC)",
+                 "ad1, users + apache-users group"),
     "nat":      (COL[1], ROW[3], "navy", "network", "NAT Gateway",
-                 "outbound for the DC subnet"),
+                 "outbound for the private subnet"),
+    "keys":     (COL[2], ROW[3], "navy", "key", "ALB public keys",
+                 "public-keys.auth.elb.us-east-1", "dashed"),
 })
 
-cli, lx, sec, win = _r("client"), _r("linux"), _r("secrets"), _r("windows")
-dc, nat = _r("dc"), _r("nat")
+br, alb, kc, sec = _r("browser"), _r("alb"), _r("keycloak"), _r("secrets")
+ap, dc, nat, keys = _r("apache"), _r("dc"), _r("nat"), _r("keys")
 
 # id: (path, colour key, label, label_x, label_y, anchor[, "dashed"])
 EDGES = {
-    "e_ssh":    (f"M{cli[0]},{cli[5]} H{lx[4]} V{lx[1] - 5}", "line",
-                 "SSH :22", gutter_x(0), cli[5] - 12, "middle"),
-    "e_rdp":    (f"M{cli[2]},{cli[5]} H{win[4]} V{win[1] - 5}", "line",
-                 "RDP :3389", gutter_x(1), cli[5] - 12, "middle"),
-    "e_lsec":   (f"M{lx[2]},{lx[5]} H{sec[0] - 5}", "store",
-                 "join password", gutter_x(0), lx[5] - 12, "middle"),
-    "e_wsec":   (f"M{win[0]},{win[5]} H{sec[2] + 5}", "store",
-                 "join password", gutter_x(1), win[5] - 12, "middle"),
-    "e_ljoin":  (f"M{lx[4]},{lx[3]} V{dc[5]} H{dc[0] - 5}", "purple",
-                 "SSSD", gutter_x(0), dc[5] - 12, "middle"),
-    "e_wjoin":  (f"M{win[4]},{win[3]} V{dc[5]} H{dc[2] + 5}", "purple",
-                 "domain member", gutter_x(1), dc[5] - 12, "middle"),
-    "e_nat":    (f"M{dc[4]},{dc[3]} V{nat[1] - 5}", "navy",
-                 "outbound", dc[4] + 14, gutter_y(2) + 6, "start"),
+    "e_https":  (f"M{br[4]},{br[3]} V{alb[1] - 5}", "line",
+                 "HTTPS, both host names", br[4] + 14, gutter_y(0) + 6, "start"),
+    "e_kc":     (f"M{alb[0]},{alb[5]} H{kc[4]} V{kc[1] - 5}", "amber",
+                 "login page, token, userinfo", kc[4] + 14, gutter_y(1) + 6,
+                 "start"),
+    "e_ap":     (f"M{alb[2]},{alb[5]} H{ap[4]} V{ap[1] - 5}", "line",
+                 "signed in: x-amzn-oidc-data", ap[4] - 14, gutter_y(1) + 6,
+                 "end"),
+    "e_sec":    (f"M{kc[2]},{kc[5]} H{sec[0] - 5}", "store",
+                 "boot", gutter_x(0), kc[5] - 12, "middle"),
+    "e_ldaps":  (f"M{kc[4]},{kc[3]} V{dc[1] - 5}", "purple",
+                 "LDAPS :636 bind + groups", kc[4] + 14, gutter_y(2) + 6,
+                 "start"),
+    "e_keys":   (f"M{ap[4]},{ap[3]} V{keys[1] - 5}", "navy",
+                 "verify ES256 (via NAT)", ap[4] + 14, gutter_y(2) + 6,
+                 "start", "dashed"),
+    "e_nat":    (f"M{dc[2]},{dc[5]} H{nat[0] - 5}", "navy",
+                 "outbound", gutter_x(0), dc[5] - 12, "middle"),
 }
 
-ALT = ("A Samba 4 domain controller runs in a private subnet and reaches the "
-       "internet through a NAT gateway. An Ubuntu instance and a Windows Server "
-       "2022 instance in public subnets read the AD admin password from Secrets "
-       "Manager at boot and join the domain, the Linux one with realm and SSSD. "
-       "An SSH client reaches the Linux instance and an RDP client the Windows "
-       "one, signing in with AD accounts.")
+ALT = ("A browser reaches one Application Load Balancer over HTTPS on two host "
+       "names. Requests for the Keycloak name go straight to Keycloak, which "
+       "shows the login page and answers the ALB's token and userinfo calls; "
+       "it checks passwords and apache-users group membership against a Samba "
+       "domain controller over LDAPS and reads its admin password, client "
+       "secret and bind password from Secrets Manager at boot. Requests for "
+       "the Apache name pass only after the ALB's authenticate-oidc sign-in, "
+       "carrying an x-amzn-oidc-data header whose signature Apache verifies "
+       "with the ALB public-key endpoint. A NAT gateway carries outbound "
+       "traffic from the private subnet.")
 
 # ------------------------------------------------------------------------------
 # Rendering

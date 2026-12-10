@@ -21,8 +21,8 @@ module "mini_ad" {
   source = "github.com/mamonaco1973/module-aws-mini-ad"
 
   # Domain identity inputs.
-  netbios = var.netbios
-  realm   = var.realm
+  netbios  = var.netbios
+  realm    = var.realm
   dns_zone = var.dns_zone
 
   # Directory structure inputs.
@@ -68,5 +68,7 @@ locals {
     edavis_password = random_password.edavis_password.result
     rpatel_password = random_password.rpatel_password.result
     akumar_password = random_password.akumar_password.result
+
+    svc_keycloak_password = random_password.svc_keycloak_password.result
   })
 }

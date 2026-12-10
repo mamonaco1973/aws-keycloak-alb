@@ -8,7 +8,8 @@
     { "name": "mcloud-users", "gidNumber": 10001 },
     { "name": "us",           "gidNumber": 10002 },
     { "name": "india",        "gidNumber": 10003 },
-    { "name": "linux-admins", "gidNumber": 10004 }
+    { "name": "linux-admins", "gidNumber": 10004 },
+    { "name": "apache-users", "gidNumber": 10005 }
   ],
   "users": [
     {
@@ -19,7 +20,7 @@
       "uidNumber": 10001,
       "gidNumber": 10001,
       "primaryGroup": "mcloud-users",
-      "extraGroups": ["us", "linux-admins", "Domain Admins"]
+      "extraGroups": ["us", "linux-admins", "Domain Admins", "apache-users"]
     },
     {
       "username": "edavis",
@@ -29,7 +30,7 @@
       "uidNumber": 10002,
       "gidNumber": 10001,
       "primaryGroup": "mcloud-users",
-      "extraGroups": ["us"]
+      "extraGroups": ["us", "apache-users"]
     },
     {
       "username": "rpatel",
@@ -50,6 +51,16 @@
       "gidNumber": 10001,
       "primaryGroup": "mcloud-users",
       "extraGroups": ["india"]
+    },
+    {
+      "username": "svc-keycloak",
+      "givenName": "Keycloak",
+      "surname": "Service",
+      "password": "${svc_keycloak_password}",
+      "uidNumber": 10005,
+      "gidNumber": 10001,
+      "primaryGroup": "mcloud-users",
+      "extraGroups": []
     }
   ]
 }

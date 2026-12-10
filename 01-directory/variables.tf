@@ -80,5 +80,5 @@ variable "user_base_dn" {
 variable "vpc_name" {
   description = "Name for the VPC"
   type        = string
-  default     = "mini-ad-vpc"
+  default     = "keycloak-vpc"
 }

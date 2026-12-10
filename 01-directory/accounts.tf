@@ -149,3 +149,41 @@ resource "aws_secretsmanager_secret_version" "akumar_secret_version" {
     password = random_password.akumar_password.result
   })
 }
+
+# ==============================================================================
+# Keycloak LDAP Bind Account: svc-keycloak
+# ------------------------------------------------------------------------------
+# Purpose:
+#   - Ordinary (non-admin) AD user that Keycloak binds as to look users up
+#     and check group membership. Any authenticated AD user can read the
+#     directory, so no extra rights are granted.
+#
+# Notes:
+#   - The bind DN is CN=Keycloak Service,CN=Users,... (samba-tool names the
+#     object after the given name and surname).
+#   - Letters and digits only: the password is written into Keycloak's realm
+#     JSON, so it avoids characters that need escaping.
+# ==============================================================================
+
+resource "random_password" "svc_keycloak_password" {
+  length  = 24
+  special = false
+}
+
+resource "aws_secretsmanager_secret" "svc_keycloak_secret" {
+  name        = "svc_keycloak_ad_credentials"
+  description = "Keycloak LDAP bind account credentials"
+
+  lifecycle {
+    prevent_destroy = false
+  }
+}
+
+resource "aws_secretsmanager_secret_version" "svc_keycloak_secret_version" {
+  secret_id = aws_secretsmanager_secret.svc_keycloak_secret.id
+
+  secret_string = jsonencode({
+    username = "CN=Keycloak Service,${var.user_base_dn}"
+    password = random_password.svc_keycloak_password.result
+  })
+}
