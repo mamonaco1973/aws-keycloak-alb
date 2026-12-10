@@ -7,6 +7,7 @@ ALB `authenticate-oidc` with Keycloak 26 as the IdP; Keycloak federates the mini
 - `lab.env`: ZONE_NAME (existing public Route 53 zone), KEYCLOAK_HOST, APP_HOST. Exported as TF_VAR_*.
 - `01-directory/`: VPC `keycloak-vpc`, NAT, mini-AD module, AD secrets. `users.json.template` adds group `apache-users` (jsmith, edavis) and bind user `svc-keycloak` (CN=Keycloak Service,CN=Users,...).
 - `02-servers/`: ALB + rules (`alb.tf`), ACM/Route 53 (`cert.tf`), Keycloak (`keycloak.tf`, `scripts/keycloak.sh`, `scripts/realm.json.tpl`), Apache (`apache.tf`, `scripts/apache.sh`, `whoami.py`, `logout.py`, `signed-out.html`), secrets, IAM role.
+- `get_password.sh [user]`: prints a password from Secrets Manager (`keycloak-admin`/`admin`/`keycloak` = Keycloak console, `ad-admin` = AD Admin); no argument lists all.
 - `validate.sh`: 8 checks; drives the Keycloak login form with curl (jsmith allowed, rpatel refused) and tests logout.
 
 ## Gotchas

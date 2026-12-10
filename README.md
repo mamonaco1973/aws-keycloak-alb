@@ -181,8 +181,10 @@ Passwords: <user>_ad_credentials and keycloak_admin_credentials in Secrets Manag
 1. Get a user's password:
 
    ```bash
-   aws secretsmanager get-secret-value --secret-id jsmith_ad_credentials \
-     --query SecretString --output text | jq -r .password
+   ./get_password.sh jsmith           # one user: jsmith, edavis, rpatel, akumar,
+                                      # svc-keycloak, ad-admin (AD)
+   ./get_password.sh keycloak-admin   # Keycloak admin console (user "admin")
+   ./get_password.sh                  # every user
    ```
 
 2. Open `https://apache-alb.<zone>/` and sign in as `jsmith` (no domain
@@ -192,7 +194,7 @@ Passwords: <user>_ad_credentials and keycloak_admin_credentials in Secrets Manag
    answers **Access denied: you are not a member of the AD group
    apache-users.**
 4. Open the admin console at `https://keycloak-alb.<zone>/admin/` as `admin`
-   (password in `keycloak_admin_credentials`). **User federation → mini-AD**
+   (`./get_password.sh keycloak-admin`). **User federation → mini-AD**
    shows the LDAP settings, **Users** lists the AD users who have signed in,
    and **Authentication** shows the `ad-gated-browser` flow. AD users can't
    sign in here: the console uses the `master` realm, which isn't federated.
