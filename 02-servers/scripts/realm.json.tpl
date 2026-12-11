@@ -3,6 +3,8 @@
   "displayName": "MCLOUD Active Directory",
   "enabled": true,
   "sslRequired": "external",
+  "ssoSessionIdleTimeout": ${session_secs},
+  "ssoSessionMaxLifespan": ${session_secs},
   "loginWithEmailAllowed": false,
   "registrationAllowed": false,
   "resetPasswordAllowed": false,

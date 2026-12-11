@@ -58,6 +58,7 @@ locals {
     ldap_url     = "ldaps://${local.dc_fqdn}:636"
     user_base_dn = var.user_base_dn
     gate_group   = var.gate_group
+    session_secs = var.session_timeout
   })
 }
 

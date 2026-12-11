@@ -80,9 +80,9 @@ variable "gate_group" {
 }
 
 variable "session_timeout" {
-  description = "Seconds the ALB keeps a signed-in session before sending the user back to Keycloak."
+  description = "Seconds a login lasts (8 hours). Sets the ALB session and Keycloak's SSO idle and max lifespan, so neither side ends it early."
   type        = number
-  default     = 3600
+  default     = 28800
 }
 
 variable "dns_zone" {
