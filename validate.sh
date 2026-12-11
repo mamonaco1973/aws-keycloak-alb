@@ -158,7 +158,7 @@ result $? "logout ends the ALB session" "${code} -> end-session, then / ${code2}
 # ------------------------------------------------------------------------------
 # Summary
 # ------------------------------------------------------------------------------
-# The rule is as wide as the longest line (the admin console URL).
+# The rule is a fixed 72 characters; longer lines run past it.
 
 DETAILS=(
   "  Checks passed   : ${PASS}"
@@ -174,11 +174,7 @@ NOTES=(
   "Passwords: <user>_ad_credentials and keycloak_admin_credentials in Secrets Manager."
 )
 
-width=40
-for line in "${DETAILS[@]}" "${NOTES[@]}"; do
-  (( ${#line} > width )) && width=${#line}
-done
-RULE="$(printf '%*s' "${width}" '' | tr ' ' '=')"
+RULE="$(printf '%*s' 72 '' | tr ' ' '=')"
 
 echo ""
 echo "${RULE}"
